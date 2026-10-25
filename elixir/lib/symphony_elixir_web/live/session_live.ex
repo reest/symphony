@@ -5,6 +5,7 @@ defmodule SymphonyElixirWeb.SessionLive do
 
   use Phoenix.LiveView, layout: {SymphonyElixirWeb.Layouts, :app}
 
+  alias SymphonyElixir.AgentActivity.Recorder
   alias SymphonyElixir.Codex.SessionStream
   alias SymphonyElixirWeb.{Endpoint, ObservabilityPubSub, Presenter}
 
@@ -15,8 +16,11 @@ defmodule SymphonyElixirWeb.SessionLive do
       |> assign(:issue_identifier, issue_identifier)
       |> assign_payload()
 
+    socket = assign(socket, :agent_activity_events, Recorder.events(issue_identifier))
+
     if connected?(socket) do
       :ok = ObservabilityPubSub.subscribe()
+      Phoenix.PubSub.subscribe(SymphonyElixir.PubSub, Recorder.topic(issue_identifier))
     end
 
     {:ok, socket}
@@ -25,6 +29,12 @@ defmodule SymphonyElixirWeb.SessionLive do
   @impl true
   def handle_info(:observability_updated, socket) do
     {:noreply, assign_payload(socket)}
+  end
+
+  @impl true
+  def handle_info({:agent_activity, event}, socket) do
+    events = [event | socket.assigns.agent_activity_events] |> Enum.take(100)
+    {:noreply, assign(socket, :agent_activity_events, events)}
   end
 
   @impl true
@@ -110,7 +120,36 @@ defmodule SymphonyElixirWeb.SessionLive do
               <dt>JSON API</dt>
               <dd><a class="issue-link" href={"/api/v1/#{@issue_identifier}/events"}>Event stream JSON</a></dd>
             </div>
+            <div>
+              <dt>Agent activity (SSE)</dt>
+              <dd>
+                <a class="issue-link" href={"/api/v1/tickets/#{@issue_identifier}/activity"}>
+                  Live activity feed
+                </a>
+              </dd>
+            </div>
           </dl>
+        </section>
+
+        <section class="section-card">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Agent activity</h2>
+              <p class="section-copy">Tool, shell, and factory CLI events for this ticket (redacted summaries).</p>
+            </div>
+          </div>
+
+          <%= if @agent_activity_events == [] do %>
+            <p class="empty-state">No agent activity recorded yet.</p>
+          <% else %>
+            <ul class="metadata-list">
+              <li :for={event <- @agent_activity_events}>
+                <span class="mono"><%= event.ts %></span>
+                — <strong><%= event.kind %></strong>:
+                <%= if event.redacted, do: "[redacted]", else: event.summary %>
+              </li>
+            </ul>
+          <% end %>
         </section>
 
         <section class="section-card">

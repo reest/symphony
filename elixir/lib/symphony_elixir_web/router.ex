@@ -35,6 +35,8 @@ defmodule SymphonyElixirWeb.Router do
     match(:*, "/api/v1/state", ObservabilityApiController, :method_not_allowed)
     post("/api/v1/refresh", ObservabilityApiController, :refresh)
     match(:*, "/api/v1/refresh", ObservabilityApiController, :method_not_allowed)
+    get("/api/v1/tickets/:ticket_key/activity", AgentActivityController, :activity)
+    match(:*, "/api/v1/tickets/:ticket_key/activity", ObservabilityApiController, :method_not_allowed)
     get("/api/v1/:issue_identifier/events", ObservabilityApiController, :issue_events)
     match(:*, "/api/v1/:issue_identifier/events", ObservabilityApiController, :method_not_allowed)
     get("/api/v1/:issue_identifier", ObservabilityApiController, :issue)
