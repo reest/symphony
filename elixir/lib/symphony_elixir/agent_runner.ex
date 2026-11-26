@@ -102,6 +102,11 @@ defmodule SymphonyElixir.AgentRunner do
       Logger.info("Completed agent run for #{issue_context(issue)} session_id=#{turn_session[:session_id]} workspace=#{workspace} turn=#{turn_number}/#{max_turns}")
 
       case continue_with_issue?(issue, issue_state_fetcher) do
+        {:continue, %Issue{state: refreshed_state} = refreshed_issue} when refreshed_state != issue.state ->
+          Logger.info("Issue state changed from #{issue.state} to #{refreshed_state} for #{issue_context(refreshed_issue)}; ending run so the next dispatch renders the new state prompt")
+
+          :ok
+
         {:continue, refreshed_issue} when turn_number < max_turns ->
           Logger.info("Continuing agent run for #{issue_context(refreshed_issue)} after normal turn completion turn=#{turn_number}/#{max_turns}")
 
